@@ -47,6 +47,8 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var content: LinearLayout
+    private lateinit var scroll: ScrollView
+    private var settingsAnchor: View? = null
     private var pendingSoundEvent: String? = null
     private var previewPlayer: MediaPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -70,7 +72,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(32))
         }
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             setBackgroundColor(Color.rgb(0xFF, 0xF8, 0xEE))
             addView(content)
         }
@@ -138,10 +140,38 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun section(title: String) {
-        content.addView(label(title, 18f, bold = true, color = Color.rgb(0x8A, 0x3B, 0x12)).apply {
+    private fun section(title: String): View {
+        val v = label(title, 18f, bold = true, color = Color.rgb(0x8A, 0x3B, 0x12)).apply {
             setPadding(0, dp(20), 0, dp(6))
-        })
+        }
+        content.addView(v)
+        return v
+    }
+
+    /** Title bar: app name on the left, an "Alarm settings" button on the right that scrolls down to them. */
+    private fun header(): View {
+        val title = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(label("Sandhyā Alarm", 24f, bold = true, color = Color.rgb(0x8A, 0x3B, 0x12)))
+            addView(label("Timings as on ghatika-clock.web.app", 12f))
+        }
+        val icon = getDrawable(R.drawable.ic_alarm_settings)?.mutate()
+        val goToSettings = Button(this).apply {
+            text = "Alarm settings"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setBackgroundColor(Color.rgb(0xC2, 0x5B, 0x12))
+            setPadding(dp(12), dp(8), dp(14), dp(8))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+            compoundDrawablePadding = dp(6)
+            contentDescription = "Go to alarm settings"
+            setOnClickListener {
+                settingsAnchor?.let { a -> scroll.post { scroll.smoothScrollTo(0, a.top) } }
+            }
+        }
+        return row(title, goToSettings)
     }
 
     private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
@@ -154,8 +184,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         content.removeAllViews()
-        content.addView(label("Sandhyā Alarm", 26f, bold = true, color = Color.rgb(0x8A, 0x3B, 0x12)))
-        content.addView(label("Timings as on ghatika-clock.web.app (Kāla-vidhānam)", 13f))
+        content.addView(header())
 
         // Permissions that block alarms
         val problems = permissionProblems()
@@ -184,8 +213,8 @@ class MainActivity : Activity() {
         val auto = prefs.langSetting == "auto"
         content.addView(button(prefs.lang.nativeName + if (auto) "  (automatic, by location)" else "") { languageDialog() })
 
-        // Master + general settings
-        section("Settings")
+        // Master + general settings (the header button scrolls here)
+        settingsAnchor = section("Alarm settings")
         content.addView(Switch(this).apply {
             text = "All alarms on"
             isChecked = prefs.masterEnabled
