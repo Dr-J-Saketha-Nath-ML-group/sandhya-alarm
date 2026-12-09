@@ -1,0 +1,65 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests (timings vs ghatika-clock)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Debug APK (for installing on your own phone)
+        run: ./gradlew --no-daemon assembleDebug -PversionCode=${{ github.run_number }}
+
+      - name: Signed release (AAB for Play Store + APK)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No signing secrets set; skipping the release build."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          ./gradlew --no-daemon bundleRelease assembleRelease -PversionCode=${{ github.run_number }}
+
+      - name: Publish the signed APK as the "latest" release (easy to download and share)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && hashFiles('app/build/outputs/apk/release/app-release.apk') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk SandhyaAlarm.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest SandhyaAlarm.apk \
+            --title "Sandhyā Alarm (build ${{ github.run_number }})" \
+            --notes "Download SandhyaAlarm.apk on an Android phone, open it and allow installing. Later builds install over this one." \
+            --latest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandhya-alarm-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/**/*.aab
+          if-no-files-found: warn

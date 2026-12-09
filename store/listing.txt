@@ -1,0 +1,25 @@
+APP NAME
+Sandhyā Alarm
+
+SHORT DESCRIPTION (max 80 chars)
+Alarms for brāhma-muhūrta, the three sandhyās, sunrise & sunset, with shlokas.
+
+FULL DESCRIPTION
+Sandhyā Alarm wakes you at brāhma-muhūrta and reminds you of each sandhyā through the day. The timings are calculated for your location every day.
+
+Ten daily events, each of which can be switched on or off:
+• Brāhma-muhūrta
+• Prātaḥ-sandhyā begins / ends
+• Sunrise
+• Mādhyāhnika-sandhyā begins / ends
+• Dina-madhya (midday)
+• Sāyaṃ-sandhyā begins / ends
+• Sunset
+
+While an alarm rings, the screen shows the name of the event and a shloka chosen from the Vālmīki Rāmāyaṇa, the Mahābhārata and the Śrīmad Bhāgavatam, for example “kausalyā suprajā rāma pūrvā sandhyā pravartate” at brāhma-muhūrta.
+
+• Timings follow the traditional division of day and night into 15 muhūrtas each (as on ghatika-clock.web.app)
+• Shlokas in English (IAST), हिन्दी, मराठी, తెలుగు, ಕನ್ನಡ, தமிழ், മലയാളം, ગુજરાતી, বাংলা or ଓଡ଼ିଆ, chosen automatically from your location
+• Choose a different sound for every event: system alarms, ringtones or your own audio file
+• Each alarm rings once; the next day's alarms are prepared automatically every night
+• Works offline; no account, no ads, no data collection
