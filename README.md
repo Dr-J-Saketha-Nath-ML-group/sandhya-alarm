@@ -1,11 +1,12 @@
 # Sandhyā Alarm
 
-An Android alarm app that rings at ten points of the day, each with its own sound and a shloka from the Rāmāyaṇa, Mahābhārata or Bhāgavata on the ringing screen.
+An Android alarm app that rings at eleven points of the day, each with its own sound and a shloka from the Rāmāyaṇa, Mahābhārata or Bhāgavata on the ringing screen.
 
 | | Event | Formula (same as ghatika-clock.web.app) |
 |---|---|---|
 | a | Brāhma-muhūrta | night 13/15 (night = yesterday's sunset → today's sunrise, 15 muhūrtas) |
 | b | Prātaḥ-sandhyā begins | night 14/15 |
+| k | Prātar-arghya uttama-kāla ends | halfway between (b) and sunrise |
 | c | Sunrise | sun's centre at −⅓°, no refraction |
 | d | Prātaḥ-sandhyā ends | day 4/15 (day = sunrise → sunset) |
 | e | Mādhyāhnika-sandhyā begins | day 5/15 |

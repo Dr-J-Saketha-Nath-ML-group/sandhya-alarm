@@ -7,9 +7,10 @@ Alarms for brāhma-muhūrta, the three sandhyās, sunrise & sunset, with shlokas
 FULL DESCRIPTION
 Sandhyā Alarm wakes you at brāhma-muhūrta and reminds you of each sandhyā through the day. The timings are calculated for your location every day.
 
-Ten daily events, each of which can be switched on or off:
+Eleven daily events, each of which can be switched on or off:
 • Brāhma-muhūrta
 • Prātaḥ-sandhyā begins / ends
+• End of the best time for prātar-arghya
 • Sunrise
 • Mādhyāhnika-sandhyā begins / ends
 • Dina-madhya (midday)

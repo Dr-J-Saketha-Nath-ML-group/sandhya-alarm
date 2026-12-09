@@ -240,7 +240,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(8), 0, dp(8))
             }
             val sw = Switch(this).apply {
-                text = if (prefs.lang == AppLang.EN) "(${e.key}) ${e.titleEn}" else "(${e.key}) ${e.title(prefs.lang)}\n${e.titleEn}"
+                text = if (prefs.lang == AppLang.EN) e.titleEn else "${e.title(prefs.lang)}\n${e.titleEn}"
                 isChecked = prefs.isEnabled(e)
                 setOnCheckedChangeListener { _, on -> prefs.setEnabled(e, on); Scheduler.plan(this@MainActivity) }
             }

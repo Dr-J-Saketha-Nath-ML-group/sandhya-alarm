@@ -3,10 +3,11 @@ package org.kalavidhanam.sandhya
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** The ten daily events, (a)–(j). */
+/** The eleven daily events, in time order. */
 enum class SandhyaEvent(val key: String, val titleSa: String, val titleEn: String) {
     BRAHMA_MUHURTA("a", "ब्राह्म-मुहूर्तः", "Brāhma-muhūrta"),
     PRATAH_START("b", "प्रातः-सन्ध्या आरम्भः", "Prātaḥ-sandhyā begins"),
+    PRATAR_ARGHYA_END("k", "प्रातरर्घ्य-उत्तमकाल-समाप्तिः", "Prātar-arghya uttama-kāla ends"),
     SUNRISE("c", "सूर्योदयः", "Sunrise"),
     PRATAH_END("d", "प्रातः-सन्ध्या समाप्तिः", "Prātaḥ-sandhyā ends"),
     MADHYAHNIKA_START("e", "माध्याह्निक-सन्ध्या आरम्भः", "Mādhyāhnika-sandhyā begins"),
@@ -25,6 +26,7 @@ enum class SandhyaEvent(val key: String, val titleSa: String, val titleEn: Strin
  * Same formulas as ghatika-clock.web.app:
  *  night(D) = sunset(D−1) → sunrise(D), day(D) = sunrise(D) → sunset(D), each split into 15 muhūrtas.
  *  (a) brāhma-muhūrta      = night 13/15        (b) prātaḥ-sandhyā start = night 14/15
+ *  (k) prātar-arghya uttama-kāla ends = halfway between (b) and sunrise
  *  (c) sunrise                                  (d) prātaḥ-sandhyā end   = day 4/15
  *  (e) mādhyāhnika start   = day 5/15           (f) dina-madhya          = day 1/2
  *  (g) mādhyāhnika end     = day 13/15          (h) sāyaṃ-sandhyā start  = day 14/15
@@ -43,9 +45,11 @@ object Timings {
         fun part(a: Long, b: Long, num: Int, den: Int): Long = a + (b - a) * num / den
         fun minute(t: Long): Long = t - Math.floorMod(t, 60_000L)
 
+        val pratahStart = part(setYesterday, rise, 14, 15)
         val raw = linkedMapOf(
             SandhyaEvent.BRAHMA_MUHURTA to part(setYesterday, rise, 13, 15),
-            SandhyaEvent.PRATAH_START to part(setYesterday, rise, 14, 15),
+            SandhyaEvent.PRATAH_START to pratahStart,
+            SandhyaEvent.PRATAR_ARGHYA_END to pratahStart + (rise - pratahStart) / 2,
             SandhyaEvent.SUNRISE to rise,
             SandhyaEvent.PRATAH_END to part(rise, set, 4, 15),
             SandhyaEvent.MADHYAHNIKA_START to part(rise, set, 5, 15),
