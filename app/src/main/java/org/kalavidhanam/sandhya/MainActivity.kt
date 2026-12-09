@@ -39,6 +39,9 @@ import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.Instant
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -102,9 +105,12 @@ class MainActivity : Activity() {
         }
         Scheduler.plan(this)
         render()
+        handler.removeCallbacks(tick)
+        handler.postDelayed(tick, 60_000L - System.currentTimeMillis() % 60_000L + 500L)
     }
 
     override fun onPause() {
+        handler.removeCallbacks(tick)
         stopPreview()
         super.onPause()
     }
@@ -157,6 +163,8 @@ class MainActivity : Activity() {
             section("Needs attention")
             problems.forEach { (msg, action) -> content.addView(button(msg) { action() }) }
         }
+
+        renderTimeline()
 
         // Location
         section("Location")
@@ -224,6 +232,74 @@ class MainActivity : Activity() {
                 "Each alarm rings once and is not repeated. The next day's alarms are recalculated every night " +
                 "for your saved location. Open the app when you travel to update the location.", 12f
         ).apply { setPadding(0, dp(16), 0, 0) })
+    }
+
+    /** All events from now to now + 25 h, in time order; the first upcoming one is highlighted. */
+    private fun renderTimeline() {
+        val lat = prefs.lat ?: return
+        val lng = prefs.lng ?: return
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val end = now + 25 * 3600_000L
+        val today = LocalDate.now(zone)
+        val items = (0L..2L).flatMap { off ->
+            val d = today.plusDays(off)
+            Timings.forDate(d, lat, lng, zone)?.map { (e, t) -> Triple(d, e, t) } ?: emptyList()
+        }.filter { it.third in (now + 1)..end }.sortedBy { it.third }
+        if (items.isEmpty()) return
+
+        section("Next 25 hours")
+        val lang = prefs.lang
+        val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+        val tFmt = DateTimeFormatter.ofPattern("HH:mm").withZone(zone)
+        items.forEachIndexed { i, (_, e, t) ->
+            val date = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
+            val dayText = when (date) {
+                today -> "Today"
+                today.plusDays(1) -> "Tomorrow"
+                else -> dayFmt.format(date)
+            }
+            val first = i == 0
+            val on = prefs.masterEnabled && prefs.isEnabled(e)
+            val time = label(tFmt.format(Instant.ofEpochMilli(t)), if (first) 20f else 16f, bold = true,
+                color = if (first) Color.WHITE else Color.rgb(0x33, 0x22, 0x11)).apply {
+                minWidth = dp(64)
+            }
+            val names = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(label(e.title(lang), if (first) 17f else 15f, bold = first,
+                    color = if (first) Color.WHITE else Color.rgb(0x33, 0x22, 0x11)))
+                val sub = buildString {
+                    append(dayText)
+                    if (lang != AppLang.EN) append(" · ").append(e.titleEn)
+                    if (!on) append(" · alarm off")
+                    if (first) append(" · in ").append(untilText(t - now))
+                }
+                addView(label(sub, 12f, color = if (first) Color.rgb(0xFF, 0xE9, 0xC4) else Color.rgb(0x7A, 0x66, 0x55)))
+            }
+            val rowView = row(time, names).apply {
+                setPadding(dp(10), dp(if (first) 12 else 6), dp(10), dp(if (first) 12 else 6))
+                if (first) setBackgroundColor(Color.rgb(0xC2, 0x5B, 0x12))
+                else if (!on) alpha = 0.55f
+            }
+            content.addView(rowView)
+        }
+    }
+
+    private fun untilText(ms: Long): String {
+        val mins = (ms + 59_999) / 60_000
+        val h = mins / 60
+        val m = mins % 60
+        return if (h > 0) "${h} h ${m} min" else "${m} min"
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            render()
+            val now = System.currentTimeMillis()
+            handler.postDelayed(this, 60_000L - now % 60_000L + 500L)
+        }
     }
 
     private fun soundName(e: SandhyaEvent): String = when (prefs.soundUri(e)) {
@@ -486,14 +562,16 @@ class MainActivity : Activity() {
                 prepare()
                 start()
             }
-            handler.postDelayed({ stopPreview() }, 8000)
+            handler.postDelayed(stopPreviewRunnable, 8000)
         } catch (_: Exception) {
             toast("Could not play this sound.")
         }
     }
 
+    private val stopPreviewRunnable = Runnable { stopPreview() }
+
     private fun stopPreview() {
-        handler.removeCallbacksAndMessages(null)
+        handler.removeCallbacks(stopPreviewRunnable)
         previewPlayer?.let { try { it.stop() } catch (_: Exception) { }; it.release() }
         previewPlayer = null
     }
