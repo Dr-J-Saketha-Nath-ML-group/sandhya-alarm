@@ -9,17 +9,17 @@ import android.os.Looper
 import java.util.Locale
 
 /** Languages the shlokas, event names and meanings can be shown in. */
-enum class AppLang(val code: String, val nativeName: String, val stop: String) {
-    EN("en", "English (IAST)", "Stop"),
-    HI("hi", "हिन्दी", "रोकें"),
-    MR("mr", "मराठी", "थांबवा"),
-    TE("te", "తెలుగు", "ఆపు"),
-    KN("kn", "ಕನ್ನಡ", "ನಿಲ್ಲಿಸು"),
-    TA("ta", "தமிழ்", "நிறுத்து"),
-    ML("ml", "മലയാളം", "നിർത്തുക"),
-    GU("gu", "ગુજરાતી", "બંધ કરો"),
-    BN("bn", "বাংলা", "থামাও"),
-    OR("or", "ଓଡ଼ିଆ", "ବନ୍ଦ କର");
+enum class AppLang(val code: String, val nativeName: String, val stop: String, val close: String) {
+    EN("en", "English (IAST)", "Stop", "Close"),
+    HI("hi", "हिन्दी", "रोकें", "बंद करें"),
+    MR("mr", "मराठी", "थांबवा", "बंद करा"),
+    TE("te", "తెలుగు", "ఆపు", "మూసివేయి"),
+    KN("kn", "ಕನ್ನಡ", "ನಿಲ್ಲಿಸು", "ಮುಚ್ಚು"),
+    TA("ta", "தமிழ்", "நிறுத்து", "மூடு"),
+    ML("ml", "മലയാളം", "നിർത്തുക", "അടയ്ക്കുക"),
+    GU("gu", "ગુજરાતી", "અટકાવો", "બંધ કરો"),
+    BN("bn", "বাংলা", "থামাও", "বন্ধ করো"),
+    OR("or", "ଓଡ଼ିଆ", "ଥମାଅ", "ବନ୍ଦ କର");
 
     companion object {
         fun byCode(code: String?): AppLang? = entries.firstOrNull { it.code == code }

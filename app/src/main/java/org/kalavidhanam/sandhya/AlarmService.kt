@@ -30,7 +30,10 @@ import java.time.format.DateTimeFormatter
 class AlarmService : Service() {
     companion object {
         const val ACTION_START = "org.kalavidhanam.sandhya.START"
+        /** Silences the alarm; the ringing screen (and its timer) stays open. */
         const val ACTION_STOP = "org.kalavidhanam.sandhya.STOP"
+        /** Silences the alarm and closes the ringing screen. */
+        const val ACTION_DISMISS = "org.kalavidhanam.sandhya.DISMISS"
         const val CHANNEL_ID = "sandhya_alarms"
         private const val NOTIFICATION_ID = 42
 
@@ -53,7 +56,7 @@ class AlarmService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val autoStop = Runnable { stopAlarm() }
+    private val autoStop = Runnable { stopAlarm(closeScreen = false) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,7 +71,8 @@ class AlarmService : Service() {
                 val time = intent.getLongExtra(Scheduler.EXTRA_TIME, System.currentTimeMillis())
                 startRinging(event, time)
             }
-            else -> stopAlarm()
+            ACTION_DISMISS -> stopAlarm(closeScreen = true)
+            else -> stopAlarm(closeScreen = false)
         }
         return START_NOT_STICKY
     }
@@ -170,14 +174,14 @@ class AlarmService : Service() {
         player = null
     }
 
-    private fun stopAlarm() {
+    private fun stopAlarm(closeScreen: Boolean) {
         handler.removeCallbacks(autoStop)
         releasePlayer()
         vibrator?.cancel()
         vibrator = null
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
-        RingingActivity.finishCurrent()
+        if (closeScreen) RingingActivity.finishCurrent() else RingingActivity.markSilenced()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

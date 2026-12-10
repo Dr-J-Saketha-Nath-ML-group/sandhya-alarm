@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.window.OnBackInvokedDispatcher
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,6 +30,42 @@ class RingingActivity : Activity() {
             current?.get()?.finish()
             current = null
         }
+
+        /** Sound has stopped (Stop, notification action or ring time over): keep the screen, update its buttons. */
+        fun markSilenced() {
+            current?.get()?.onSilenced()
+        }
+    }
+
+    private var ringing = true
+    private var stopButton: Button? = null
+
+    private fun silence() {
+        startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_STOP))
+    }
+
+    /** Close: silence if still ringing, then leave the screen. Same as the Back gesture. */
+    private fun close() {
+        if (ringing) {
+            startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS))
+        }
+        finish()
+    }
+
+    fun onSilenced() {
+        if (isFinishing) return
+        ringing = false
+        stopButton?.apply {
+            isEnabled = false
+            alpha = 0.35f
+        }
+        // Let the screen time out normally from now on.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        close()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +79,9 @@ class RingingActivity : Activity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         current = WeakReference(this)
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { close() }
+        }
         render(intent)
     }
 
@@ -146,17 +186,30 @@ class RingingActivity : Activity() {
         handler.removeCallbacks(tick)
         tick.run()
 
-        val stop = Button(this).apply {
-            text = Prefs(this@RingingActivity).lang.stop
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                setMargins(dp(24), dp(8), dp(24), dp(24))
+        ringing = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val lang2 = Prefs(this).lang
+        fun bigButton(label: String, filled: Boolean, onClick: () -> Unit) = Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextColor(if (filled) Color.rgb(0x1E, 0x13, 0x0A) else gold)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                if (filled) setColor(gold) else { setColor(Color.TRANSPARENT); setStroke(dp(2), gold) }
             }
-            minHeight = sp(64f).toInt()
-            setOnClickListener {
-                startService(Intent(this@RingingActivity, AlarmService::class.java).setAction(AlarmService.ACTION_STOP))
-                finish()
-            }
+            minHeight = sp(60f).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { setMargins(dp(8), 0, dp(8), 0) }
+            setOnClickListener { onClick() }
+        }
+        val stop = bigButton(lang2.stop, filled = true) { silence() }
+        stopButton = stop
+        val closeBtn = bigButton(lang2.close, filled = false) { close() }
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), dp(12), dp(16), dp(24))
+            addView(stop)
+            addView(closeBtn)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -164,7 +217,7 @@ class RingingActivity : Activity() {
             addView(scroll)
             addView(counter)
             addView(caption)
-            addView(stop)
+            addView(buttons)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
