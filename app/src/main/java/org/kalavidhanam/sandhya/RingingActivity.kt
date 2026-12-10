@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -50,8 +52,41 @@ class RingingActivity : Activity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(tick)
         if (current?.get() === this) current = null
         super.onDestroy()
+    }
+
+    // ---------- Countdown to the event (mm:ss); negative after the event ----------
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var eventTime = 0L
+    private var countdown: TextView? = null
+    private var countdownCaption: TextView? = null
+
+    private val tick = object : Runnable {
+        override fun run() {
+            updateCountdown()
+            handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L + 5L)
+        }
+    }
+
+    private fun updateCountdown() {
+        val diff = eventTime - System.currentTimeMillis()
+        // Before the event round up, so the display reaches 00:00 exactly at the event; after it, count up.
+        val secs = if (diff > 0) (diff + 999) / 1000 else (-diff) / 1000
+        val h = secs / 3600
+        val m = (secs % 3600) / 60
+        val sec = secs % 60
+        val body = if (h > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, sec)
+                   else String.format(java.util.Locale.US, "%02d:%02d", m, sec)
+        val after = diff <= 0 && secs > 0
+        countdown?.text = if (after) "−$body" else body
+        countdownCaption?.text = when {
+            diff > 0 -> "until the event"
+            secs == 0L -> "now"
+            else -> "since the event"
+        }
     }
 
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
@@ -97,6 +132,20 @@ class RingingActivity : Activity() {
             addView(column)
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
         }
+        eventTime = time
+        val caption = text("", 13f, muted).apply {
+            letterSpacing = 0.1f
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(2)
+        }
+        val counter = text("", 46f, gold, bold = true).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
+        }
+        countdown = counter
+        countdownCaption = caption
+        handler.removeCallbacks(tick)
+        tick.run()
+
         val stop = Button(this).apply {
             text = Prefs(this@RingingActivity).lang.stop
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
@@ -113,6 +162,8 @@ class RingingActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(0x1E, 0x13, 0x0A))
             addView(scroll)
+            addView(counter)
+            addView(caption)
             addView(stop)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
