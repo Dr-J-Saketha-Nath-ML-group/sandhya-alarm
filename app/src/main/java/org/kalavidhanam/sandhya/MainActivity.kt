@@ -8,6 +8,8 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.location.Location
 import android.location.LocationListener
@@ -70,10 +72,10 @@ class MainActivity : Activity() {
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(32))
+            setPadding(dp(16), dp(12), dp(16), dp(32))
         }
         scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(0xFF, 0xF8, 0xEE))
+            setBackgroundColor(Palette.bg)
             addView(content)
         }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
@@ -124,9 +126,22 @@ class MainActivity : Activity() {
 
     // ---------- UI ----------
 
+    private object Palette {
+        val bg = Color.rgb(0xFB, 0xF6, 0xEE)
+        val card = Color.WHITE
+        val stroke = Color.rgb(0xEF, 0xE4, 0xD3)
+        val ink = Color.rgb(0x2B, 0x1D, 0x12)
+        val muted = Color.rgb(0x8A, 0x77, 0x65)
+        val saffron = Color.rgb(0xC2, 0x56, 0x1A)
+        val maroon = Color.rgb(0x7A, 0x2E, 0x0E)
+        val highlight = Color.rgb(0xFC, 0xEB, 0xDC)
+        val warnBg = Color.rgb(0xFF, 0xF1, 0xDC)
+        val divider = Color.rgb(0xF3, 0xEC, 0xE1)
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun label(s: String, size: Float = 15f, bold: Boolean = false, color: Int = Color.rgb(0x33, 0x22, 0x11)) =
+    private fun label(s: String, size: Float = 15f, bold: Boolean = false, color: Int = Palette.ink) =
         TextView(this).apply {
             text = s
             setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
@@ -134,44 +149,44 @@ class MainActivity : Activity() {
             if (bold) setTypeface(typeface, Typeface.BOLD)
         }
 
-    private fun button(s: String, onClick: () -> Unit) = Button(this).apply {
-        text = s
-        isAllCaps = false
-        setOnClickListener { onClick() }
+    private fun rounded(color: Int, radiusDp: Int = 16, strokeColor: Int? = null) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radiusDp).toFloat()
+        if (strokeColor != null) setStroke(dp(1), strokeColor)
     }
 
-    private fun section(title: String): View {
-        val v = label(title, 18f, bold = true, color = Color.rgb(0x8A, 0x3B, 0x12)).apply {
-            setPadding(0, dp(20), 0, dp(6))
+    /** A white rounded card added to the page; returns its inner column. */
+    private fun card(title: String? = null, bg: Int = Palette.card): LinearLayout {
+        if (title != null) {
+            content.addView(label(title.uppercase(Locale.ENGLISH), 12f, bold = true, color = Palette.muted).apply {
+                letterSpacing = 0.08f
+                setPadding(dp(4), dp(22), 0, dp(8))
+            })
         }
-        content.addView(v)
-        return v
-    }
-
-    /** Title bar: app name on the left, an "Alarm settings" button on the right that scrolls down to them. */
-    private fun header(): View {
-        val title = LinearLayout(this).apply {
+        val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            addView(label("Sandhyā Alarm", 24f, bold = true, color = Color.rgb(0x8A, 0x3B, 0x12)))
-            addView(label("Timings as on ghatika-clock.web.app", 12f))
-        }
-        val icon = getDrawable(R.drawable.ic_alarm_settings)?.mutate()
-        val goToSettings = Button(this).apply {
-            text = "Alarm settings"
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setBackgroundColor(Color.rgb(0xC2, 0x5B, 0x12))
-            setPadding(dp(12), dp(8), dp(14), dp(8))
-            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-            compoundDrawablePadding = dp(6)
-            contentDescription = "Go to alarm settings"
-            setOnClickListener {
-                settingsAnchor?.let { a -> scroll.post { scroll.smoothScrollTo(0, a.top) } }
+            background = rounded(bg, 16, if (bg == Palette.card) Palette.stroke else null)
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                if (title == null) topMargin = dp(14)
             }
         }
-        return row(title, goToSettings)
+        content.addView(c)
+        return c
+    }
+
+    private fun divider() = View(this).apply {
+        setBackgroundColor(Palette.divider)
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(1))
+    }
+
+    private fun weighted(v: View): View = v.apply {
+        layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+    }
+
+    private fun column(vararg views: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        views.forEach { addView(it) }
     }
 
     private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
@@ -180,90 +195,88 @@ class MainActivity : Activity() {
         views.forEach { addView(it) }
     }
 
-    private fun timeText(t: Long?) = t?.let { AlarmService.timeText(it) } ?: "—"
+    /** A settings line: title (+ optional subtitle) on the left, an optional trailing view on the right. */
+    private fun settingRow(title: String, subtitle: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null): View {
+        val texts = column(label(title, 16f)).apply {
+            if (subtitle != null) addView(label(subtitle, 13f, color = Palette.muted).apply { setPadding(0, dp(2), 0, 0) })
+        }
+        val r = row(weighted(texts)).apply {
+            minimumHeight = dp(56)
+            setPadding(0, dp(10), 0, dp(10))
+            if (trailing != null) addView(trailing)
+            if (onClick != null) {
+                isClickable = true
+                setOnClickListener { onClick() }
+            }
+        }
+        return r
+    }
+
+    private fun chevron(text: String = "") = label(if (text.isEmpty()) "›" else "$text  ›", 15f, color = Palette.saffron)
+
+    private fun styledSwitch(checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
+        isChecked = checked
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        thumbTintList = ColorStateList(states, intArrayOf(Palette.saffron, Color.rgb(0xF5, 0xF0, 0xE8)))
+        trackTintList = ColorStateList(states, intArrayOf(Color.rgb(0xE8, 0xB0, 0x8A), Color.rgb(0xD9, 0xCF, 0xC2)))
+        setOnCheckedChangeListener { _, on -> onChange(on) }
+    }
+
+    /** Title bar: app name and place on the left, a round alarm-settings button on the right. */
+    private fun header(): View {
+        val lat = prefs.lat
+        val lng = prefs.lng
+        val place = if (lat != null && lng != null) String.format(Locale.US, "%.2f°, %.2f°", lat, lng) else "Location not set"
+        val title = column(
+            label("Sandhyā Alarm", 24f, bold = true, color = Palette.maroon),
+            label("$place  ·  ${prefs.lang.nativeName}", 13f, color = Palette.muted),
+        )
+        val icon = getDrawable(R.drawable.ic_alarm_settings)?.mutate()
+        val goToSettings = TextView(this).apply {
+            text = "Alarms"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            background = rounded(Palette.saffron, 22)
+            setPadding(dp(14), dp(10), dp(16), dp(10))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+            compoundDrawablePadding = dp(6)
+            gravity = Gravity.CENTER_VERTICAL
+            contentDescription = "Go to alarm settings"
+            isClickable = true
+            setOnClickListener {
+                settingsAnchor?.let { a -> scroll.post { scroll.smoothScrollTo(0, (a.top - dp(8)).coerceAtLeast(0)) } }
+            }
+        }
+        return row(weighted(title), goToSettings).apply { setPadding(dp(4), dp(8), 0, dp(4)) }
+    }
 
     private fun render() {
         content.removeAllViews()
         content.addView(header())
 
-        // Permissions that block alarms
+        // Permissions that stop alarms from working
         val problems = permissionProblems()
         if (problems.isNotEmpty()) {
-            section("Needs attention")
-            problems.forEach { (msg, action) -> content.addView(button(msg) { action() }) }
+            val c = card(bg = Palette.warnBg)
+            problems.forEachIndexed { i, (msg, action) ->
+                if (i > 0) c.addView(divider())
+                c.addView(settingRow(msg, trailing = chevron("Fix"), onClick = action))
+            }
         }
 
         renderTimeline()
+        renderAlarmSettings()
+        renderPlaceAndLanguage()
 
-        // Location
-        section("Location")
-        val lat = prefs.lat
-        val lng = prefs.lng
         content.addView(label(
-            if (lat != null && lng != null) String.format(Locale.US, "%.4f°, %.4f°", lat, lng)
-            else "Not set: alarms cannot be calculated yet."
-        ))
-        content.addView(row(
-            button("Use current location") { requestLocation() },
-            button("Enter manually") { manualLocationDialog() },
-        ))
-
-        // Language
-        section("Language of shlokas")
-        val auto = prefs.langSetting == "auto"
-        content.addView(button(prefs.lang.nativeName + if (auto) "  (automatic, by location)" else "") { languageDialog() })
-
-        // Master + general settings (the header button scrolls here)
-        settingsAnchor = section("Alarm settings")
-        content.addView(Switch(this).apply {
-            text = "All alarms on"
-            isChecked = prefs.masterEnabled
-            setOnCheckedChangeListener { _, on -> prefs.masterEnabled = on; Scheduler.plan(this@MainActivity) }
-        })
-        content.addView(Switch(this).apply {
-            text = "Vibrate"
-            isChecked = prefs.vibrate
-            setOnCheckedChangeListener { _, on -> prefs.vibrate = on }
-        })
-        content.addView(button("Ring for ${prefs.ringMinutes} min before stopping by itself") { ringDurationDialog() })
-
-        // Events
-        val upcoming = Scheduler.upcoming(this)
-        val today = upcoming.firstOrNull { it.first == LocalDate.now() }?.second
-        val tomorrow = upcoming.firstOrNull { it.first == LocalDate.now().plusDays(1) }?.second
-        section("Events  (today · tomorrow)")
-        val now = System.currentTimeMillis()
-        val fired = prefs.fired
-        for (e in SandhyaEvent.entries) {
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
-            }
-            val sw = Switch(this).apply {
-                text = if (prefs.lang == AppLang.EN) e.titleEn else "${e.title(prefs.lang)}\n${e.titleEn}"
-                isChecked = prefs.isEnabled(e)
-                setOnCheckedChangeListener { _, on -> prefs.setEnabled(e, on); Scheduler.plan(this@MainActivity) }
-            }
-            box.addView(sw)
-            val tToday = today?.get(e)
-            val todayNote = when {
-                tToday == null -> ""
-                "${LocalDate.now()}:${e.key}" in fired -> " (rang)"
-                tToday - Scheduler.LEAD_MS <= now -> " (past)"
-                else -> ""
-            }
-            box.addView(label("${timeText(tToday)}$todayNote  ·  ${timeText(tomorrow?.get(e))}", 14f))
-            box.addView(button("Sound: ${soundName(e)}") { soundDialog(e) })
-            content.addView(box)
-        }
-        content.addView(label(
-            "Times shown are the actual event times; each alarm rings one minute earlier. " +
-                "Each alarm rings once and is not repeated. The next day's alarms are recalculated every night " +
-                "for your saved location. Open the app when you travel to update the location.", 12f
-        ).apply { setPadding(0, dp(16), 0, 0) })
+            "Times are the actual event times; each alarm rings one minute earlier and only once. " +
+                "Tomorrow's alarms are prepared every night for your saved location; open the app after travelling to update it.",
+            12f, color = Palette.muted
+        ).apply { setPadding(dp(4), dp(18), dp(4), 0) })
     }
 
-    /** All events from now to now + 25 h, in time order; the first upcoming one is highlighted. */
+    /** All events from now to now + 25 h, grouped by day; the next one is highlighted. */
     private fun renderTimeline() {
         val lat = prefs.lat ?: return
         val lng = prefs.lng ?: return
@@ -277,43 +290,119 @@ class MainActivity : Activity() {
         }.filter { it.third in (now + 1)..end }.sortedBy { it.third }
         if (items.isEmpty()) return
 
-        section("Next 25 hours")
+        val c = card("Next 25 hours")
         val lang = prefs.lang
-        val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+        val dayFmt = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
         val tFmt = DateTimeFormatter.ofPattern("HH:mm").withZone(zone)
+        var lastDate: LocalDate? = null
         items.forEachIndexed { i, (_, e, t) ->
             val date = Instant.ofEpochMilli(t).atZone(zone).toLocalDate()
-            val dayText = when (date) {
-                today -> "Today"
-                today.plusDays(1) -> "Tomorrow"
-                else -> dayFmt.format(date)
+            if (date != lastDate) {
+                val dayText = when (date) {
+                    today -> "Today"
+                    today.plusDays(1) -> "Tomorrow · " + dayFmt.format(date)
+                    else -> dayFmt.format(date)
+                }
+                c.addView(label(dayText, 12f, bold = true, color = Palette.saffron).apply {
+                    setPadding(0, dp(if (lastDate == null) 10 else 16), 0, dp(4))
+                })
+                lastDate = date
+            } else {
+                c.addView(divider())
             }
             val first = i == 0
             val on = prefs.masterEnabled && prefs.isEnabled(e)
-            val time = label(tFmt.format(Instant.ofEpochMilli(t)), if (first) 20f else 16f, bold = true,
-                color = if (first) Color.WHITE else Color.rgb(0x33, 0x22, 0x11)).apply {
-                minWidth = dp(64)
+            val time = label(tFmt.format(Instant.ofEpochMilli(t)), if (first) 22f else 16f, bold = true,
+                color = if (first) Palette.saffron else Palette.ink).apply {
+                minWidth = dp(if (first) 74 else 62)
             }
-            val names = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                addView(label(e.title(lang), if (first) 17f else 15f, bold = first,
-                    color = if (first) Color.WHITE else Color.rgb(0x33, 0x22, 0x11)))
-                val sub = buildString {
-                    append(dayText)
-                    if (lang != AppLang.EN) append(" · ").append(e.titleEn)
-                    if (!on) append(" · alarm off")
-                    if (first) append(" · in ").append(untilText(t - now))
+            val names = column(label(e.title(lang), if (first) 17f else 15f, bold = first))
+            val sub = buildList {
+                if (lang != AppLang.EN) add(e.titleEn)
+                if (first) add("in " + untilText(t - now))
+            }.joinToString("  ·  ")
+            if (sub.isNotEmpty()) names.addView(label(sub, 12f, color = Palette.muted))
+            val state = label(if (on) "" else "off", 11f, bold = true, color = Palette.muted).apply {
+                if (!on) {
+                    background = rounded(Palette.divider, 10)
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
                 }
-                addView(label(sub, 12f, color = if (first) Color.rgb(0xFF, 0xE9, 0xC4) else Color.rgb(0x7A, 0x66, 0x55)))
             }
-            val rowView = row(time, names).apply {
-                setPadding(dp(10), dp(if (first) 12 else 6), dp(10), dp(if (first) 12 else 6))
-                if (first) setBackgroundColor(Color.rgb(0xC2, 0x5B, 0x12))
-                else if (!on) alpha = 0.55f
+            val r = row(time, weighted(names), state).apply {
+                setPadding(dp(if (first) 12 else 0), dp(if (first) 12 else 9), dp(if (first) 12 else 0), dp(if (first) 12 else 9))
+                if (first) background = rounded(Palette.highlight, 12)
+                if (!on && !first) alpha = 0.6f
             }
-            content.addView(rowView)
+            c.addView(r)
         }
+        c.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(8)) })
+    }
+
+    private fun renderAlarmSettings() {
+        val lang = prefs.lang
+        // The header button scrolls to this section title.
+        val c = card("Alarm settings")
+        settingsAnchor = content.getChildAt(content.indexOfChild(c) - 1)
+
+        val master = prefs.masterEnabled
+        c.addView(settingRow(
+            "All alarms",
+            if (master) "Each event below can be switched on or off"
+            else "Paused: nothing rings. Your choices below are kept for when you turn this back on.",
+            styledSwitch(master) { on -> prefs.masterEnabled = on; Scheduler.plan(this); render() },
+        ))
+
+        for (e in SandhyaEvent.entries) {
+            c.addView(divider())
+            val title = label(e.title(lang), 16f)
+            val texts = column(title)
+            if (lang != AppLang.EN) texts.addView(label(e.titleEn, 12f, color = Palette.muted))
+            texts.addView(label("♪  " + soundName(e) + "  ›", 13f, color = Palette.saffron).apply {
+                setPadding(0, dp(4), dp(8), 0)
+                isClickable = true
+                setOnClickListener { soundDialog(e) }
+            })
+            val sw = styledSwitch(prefs.isEnabled(e)) { on -> prefs.setEnabled(e, on); Scheduler.plan(this); render() }
+            val r = row(weighted(texts), sw).apply { setPadding(0, dp(10), 0, dp(10)) }
+            if (!master) {
+                sw.isEnabled = false
+                r.alpha = 0.45f
+            }
+            c.addView(r)
+        }
+
+        c.addView(divider())
+        c.addView(settingRow("Vibrate", trailing = styledSwitch(prefs.vibrate) { on -> prefs.vibrate = on }))
+        c.addView(divider())
+        c.addView(settingRow("Ring for", "Stops by itself after this long",
+            chevron("${prefs.ringMinutes} min")) { ringDurationDialog() })
+    }
+
+    private fun renderPlaceAndLanguage() {
+        val c = card("Place & language")
+        val lat = prefs.lat
+        val lng = prefs.lng
+        c.addView(settingRow(
+            "Location",
+            if (lat != null && lng != null) String.format(Locale.US, "%.4f°, %.4f°", lat, lng) else "Not set: timings can't be calculated",
+            chevron("Change"),
+        ) { locationDialog() })
+        c.addView(divider())
+        val auto = prefs.langSetting == "auto"
+        c.addView(settingRow(
+            "Shloka language",
+            prefs.lang.nativeName + if (auto) " · automatic, by location" else "",
+            chevron(),
+        ) { languageDialog() })
+    }
+
+    private fun locationDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Location")
+            .setItems(arrayOf("Use current location", "Enter latitude & longitude")) { _, i ->
+                if (i == 0) requestLocation() else manualLocationDialog()
+            }
+            .show()
     }
 
     private fun untilText(ms: Long): String {
@@ -325,7 +414,9 @@ class MainActivity : Activity() {
 
     private val tick = object : Runnable {
         override fun run() {
+            val y = scroll.scrollY
             render()
+            scroll.post { scroll.scrollTo(0, y) }
             val now = System.currentTimeMillis()
             handler.postDelayed(this, 60_000L - now % 60_000L + 500L)
         }
