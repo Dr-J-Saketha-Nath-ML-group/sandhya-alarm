@@ -20,7 +20,7 @@ The site computes these in the browser with a modified SunCalc. `SunCalc.kt` and
 
 ## How it behaves
 
-- Every alarm rings **one minute before** the event's actual time. The main screen and the ringing screen show the actual time.
+- Every alarm rings a chosen number of minutes **before** the event's actual time: 0–5 per event, default 1, set with the *Ring before* selector. The main screen and the ringing screen show the actual time.
 - Each alarm is one-shot. Once it has rung it is never scheduled again.
 - Each night just after midnight, and after every alarm, the app plans the rest of today and all of tomorrow for the saved location. It also re-plans after a reboot, a time-zone change or an app update.
 - Every event can be switched off, and each event has its own sound: a system alarm or ringtone, any audio file on the phone, the default, or silent.

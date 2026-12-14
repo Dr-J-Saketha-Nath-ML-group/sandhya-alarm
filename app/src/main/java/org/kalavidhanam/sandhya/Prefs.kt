@@ -34,6 +34,11 @@ class Prefs(context: Context) {
     fun isEnabled(e: SandhyaEvent): Boolean = sp.getBoolean("en_${e.key}", true)
     fun setEnabled(e: SandhyaEvent, on: Boolean) = sp.edit().putBoolean("en_${e.key}", on).apply()
 
+    /** How many minutes before the event its alarm rings (0–5, default 1). */
+    fun leadMinutes(e: SandhyaEvent): Int = sp.getInt("lead_${e.key}", 1).coerceIn(0, MAX_LEAD_MINUTES)
+    fun setLeadMinutes(e: SandhyaEvent, minutes: Int) =
+        sp.edit().putInt("lead_${e.key}", minutes.coerceIn(0, MAX_LEAD_MINUTES)).apply()
+
     /** null = default alarm sound, [SILENT] = no sound, otherwise a content/ringtone URI. */
     fun soundUri(e: SandhyaEvent): String? = sp.getString("snd_${e.key}", null)
     fun soundLabel(e: SandhyaEvent): String? = sp.getString("sndlabel_${e.key}", null)
@@ -72,6 +77,7 @@ class Prefs(context: Context) {
 
     companion object {
         const val SILENT = "silent"
+        const val MAX_LEAD_MINUTES = 5
     }
 }
 

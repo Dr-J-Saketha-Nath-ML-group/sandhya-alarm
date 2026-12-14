@@ -270,7 +270,7 @@ class MainActivity : Activity() {
         renderPlaceAndLanguage()
 
         content.addView(label(
-            "Times are the actual event times; each alarm rings one minute earlier and only once. " +
+            "Times are the actual event times; each alarm rings the chosen minutes earlier (0–5) and only once. " +
                 "Tomorrow's alarms are prepared every night for your saved location; open the app after travelling to update it.",
             12f, color = Palette.muted
         ).apply { setPadding(dp(4), dp(18), dp(4), 0) })
@@ -362,6 +362,7 @@ class MainActivity : Activity() {
                 isClickable = true
                 setOnClickListener { soundDialog(e) }
             })
+            texts.addView(leadSelector(e))
             val sw = styledSwitch(prefs.isEnabled(e)) { on -> prefs.setEnabled(e, on); Scheduler.plan(this); render() }
             val r = row(weighted(texts), sw).apply { setPadding(0, dp(10), 0, dp(10)) }
             if (!master) {
@@ -376,6 +377,31 @@ class MainActivity : Activity() {
         c.addView(divider())
         c.addView(settingRow("Ring for", "Stops by itself after this long",
             chevron("${prefs.ringMinutes} min")) { ringDurationDialog() })
+    }
+
+    /** "Ring before: 0 1 2 3 4 5 min" — one tap picks how early this event's alarm rings. */
+    private fun leadSelector(e: SandhyaEvent): View {
+        val current = prefs.leadMinutes(e)
+        val r = row(label("Ring before", 13f, color = Palette.muted).apply { setPadding(0, 0, dp(8), 0) })
+        for (m in 0..Prefs.MAX_LEAD_MINUTES) {
+            val selected = m == current
+            r.addView(label(m.toString(), 14f, bold = selected, color = if (selected) Color.WHITE else Palette.ink).apply {
+                gravity = Gravity.CENTER
+                background = if (selected) rounded(Palette.saffron, 14) else rounded(Palette.bg, 14, Palette.stroke)
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(5) }
+                contentDescription = "Ring $m minutes before"
+                isClickable = true
+                setOnClickListener {
+                    if (m != prefs.leadMinutes(e)) {
+                        prefs.setLeadMinutes(e, m)
+                        Scheduler.plan(this@MainActivity)
+                        render()
+                    }
+                }
+            })
+        }
+        r.addView(label("min", 13f, color = Palette.muted))
+        return r.apply { setPadding(0, dp(8), 0, 0) }
     }
 
     private fun renderPlaceAndLanguage() {

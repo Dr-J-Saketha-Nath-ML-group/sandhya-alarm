@@ -22,8 +22,8 @@ object Scheduler {
     const val EXTRA_ID = "id"
     private const val PLAN_REQUEST_CODE = 9001
 
-    /** Every alarm rings this long before the event's actual time. */
-    const val LEAD_MS = 60_000L
+    /** When an event's alarm rings: its actual time minus the user's chosen lead (0–5 min). */
+    fun ringTime(p: Prefs, e: SandhyaEvent, eventTime: Long): Long = eventTime - p.leadMinutes(e) * 60_000L
 
     fun canScheduleExact(context: Context): Boolean {
         val am = context.getSystemService(AlarmManager::class.java)
@@ -78,7 +78,7 @@ object Scheduler {
             )
             for ((date, times) in upcoming(ctx)) {
                 for ((event, t) in times) {
-                    val ringAt = t - LEAD_MS
+                    val ringAt = ringTime(p, event, t)
                     if (!p.isEnabled(event) || ringAt <= now) continue
                     val id = "$date:${event.key}"
                     if (id in fired) continue
