@@ -362,14 +362,14 @@ class MainActivity : Activity() {
                 isClickable = true
                 setOnClickListener { soundDialog(e) }
             })
-            texts.addView(leadSelector(e))
             val sw = styledSwitch(prefs.isEnabled(e)) { on -> prefs.setEnabled(e, on); Scheduler.plan(this); render() }
-            val r = row(weighted(texts), sw).apply { setPadding(0, dp(10), 0, dp(10)) }
+            // Name + sound beside the switch; the "Ring before" selector gets its own full-width line below.
+            val block = column(row(weighted(texts), sw), leadSelector(e)).apply { setPadding(0, dp(10), 0, dp(12)) }
             if (!master) {
                 sw.isEnabled = false
-                r.alpha = 0.45f
+                block.alpha = 0.45f
             }
-            c.addView(r)
+            c.addView(block)
         }
 
         c.addView(divider())
@@ -379,16 +379,19 @@ class MainActivity : Activity() {
             chevron("${prefs.ringMinutes} min")) { ringDurationDialog() })
     }
 
-    /** "Ring before: 0 1 2 3 4 5 min" — one tap picks how early this event's alarm rings. */
+    /** "Ring before (min)  0 1 2 3 4 5" on its own line; the buttons share the width, so all six always fit. */
     private fun leadSelector(e: SandhyaEvent): View {
         val current = prefs.leadMinutes(e)
-        val r = row(label("Ring before", 13f, color = Palette.muted).apply { setPadding(0, 0, dp(8), 0) })
+        val r = row(label("Ring before\n(min)", 12f, color = Palette.muted).apply { setPadding(0, 0, dp(10), 0) })
         for (m in 0..Prefs.MAX_LEAD_MINUTES) {
             val selected = m == current
-            r.addView(label(m.toString(), 14f, bold = selected, color = if (selected) Color.WHITE else Palette.ink).apply {
+            r.addView(label(m.toString(), 15f, bold = selected, color = if (selected) Color.WHITE else Palette.ink).apply {
                 gravity = Gravity.CENTER
-                background = if (selected) rounded(Palette.saffron, 14) else rounded(Palette.bg, 14, Palette.stroke)
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(5) }
+                background = if (selected) rounded(Palette.saffron, 16) else rounded(Palette.bg, 16, Palette.stroke)
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    marginStart = dp(3)
+                    marginEnd = dp(3)
+                }
                 contentDescription = "Ring $m minutes before"
                 isClickable = true
                 setOnClickListener {
@@ -400,8 +403,7 @@ class MainActivity : Activity() {
                 }
             })
         }
-        r.addView(label("min", 13f, color = Palette.muted))
-        return r.apply { setPadding(0, dp(8), 0, 0) }
+        return r.apply { setPadding(0, dp(10), 0, 0) }
     }
 
     private fun renderPlaceAndLanguage() {
