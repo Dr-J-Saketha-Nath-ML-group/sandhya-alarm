@@ -25,6 +25,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 Scheduler.plan(context)
             }
             Scheduler.ACTION_PLAN -> Scheduler.plan(context)
+            LocationCheck.ACTION_CHECK -> {
+                val result = goAsync()
+                LocationCheck.schedule(context) // next hour
+                LocationCheck.check(context) { result.finish() }
+            }
         }
     }
 }

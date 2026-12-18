@@ -22,6 +22,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("master", true)
         set(v) = sp.edit().putBoolean("master", v).apply()
 
+    /** Check the location every hour and follow it (needs "Allow all the time" location). */
+    var followLocation: Boolean
+        get() = sp.getBoolean("follow_location", false)
+        set(v) = sp.edit().putBoolean("follow_location", v).apply()
+
     var vibrate: Boolean
         get() = sp.getBoolean("vibrate", true)
         set(v) = sp.edit().putBoolean("vibrate", v).apply()

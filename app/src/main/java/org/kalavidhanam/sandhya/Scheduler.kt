@@ -107,5 +107,7 @@ object Scheduler {
         )
         if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, planPi)
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, planPi)
+
+        LocationCheck.schedule(ctx)
     }
 }

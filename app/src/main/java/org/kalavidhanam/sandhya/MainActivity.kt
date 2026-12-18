@@ -59,6 +59,7 @@ class MainActivity : Activity() {
         private const val REQ_LOCATION = 10
         private const val REQ_NOTIFICATIONS = 11
         private const val REQ_STARTUP = 12
+        private const val REQ_BG_LOCATION = 13
         private const val REQ_RINGTONE = 20
         private const val REQ_AUDIO_FILE = 21
         private const val STATE_PENDING = "pendingSoundEvent"
@@ -416,12 +417,54 @@ class MainActivity : Activity() {
             chevron("Change"),
         ) { locationDialog() })
         c.addView(divider())
+        val following = prefs.followLocation && LocationCheck.hasBackgroundPermission(this)
+        c.addView(settingRow(
+            "Follow my location (hourly)",
+            if (following) "On: every hour the app checks where you are and updates the alarms if you've moved"
+            else if (prefs.followLocation) "Needs location access \"Allow all the time\": tap to grant"
+            else "For travel: keeps alarm times right as you move",
+            styledSwitch(prefs.followLocation) { on -> setFollowLocation(on) },
+        ) { if (prefs.followLocation && !following) askBackgroundLocation() })
+        c.addView(divider())
         val auto = prefs.langSetting == "auto"
         c.addView(settingRow(
             "Shloka language",
             prefs.lang.nativeName + if (auto) " · automatic, by location" else "",
             chevron(),
         ) { languageDialog() })
+    }
+
+    private fun setFollowLocation(on: Boolean) {
+        prefs.followLocation = on
+        if (on && !LocationCheck.hasBackgroundPermission(this)) askBackgroundLocation()
+        Scheduler.plan(this)
+        render()
+    }
+
+    /** Explains, then asks for "Allow all the time" (Android shows it on a settings page from Android 11). */
+    private fun askBackgroundLocation() {
+        if (!hasLocationPermission()) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        AlertDialog.Builder(this)
+            .setTitle("Follow my location")
+            .setMessage(
+                "To keep the alarm times right while you travel, Sandhyā Alarm checks your approximate location " +
+                    "once an hour, even when the app is closed.\n\n" +
+                    "Your location is used only on this phone to calculate the timings. It is never sent anywhere.\n\n" +
+                    "On the next screen, choose \"Allow all the time\"."
+            )
+            .setPositiveButton("Continue") { _, _ ->
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), REQ_BG_LOCATION)
+            }
+            .setNegativeButton("Not now") { _, _ ->
+                prefs.followLocation = false
+                Scheduler.plan(this)
+                render()
+            }
+            .show()
     }
 
     private fun locationDialog() {
@@ -490,9 +533,13 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val i = permissions.indexOf(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (i >= 0) {
-            if (grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) refreshLocation(silent = false)
+            if (grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) {
+                refreshLocation(silent = false)
+                if (prefs.followLocation && !LocationCheck.hasBackgroundPermission(this)) askBackgroundLocation()
+            }
             else toast("Without location, please enter your coordinates manually.")
         }
+        if (requestCode == REQ_BG_LOCATION) Scheduler.plan(this)
         render()
     }
 
