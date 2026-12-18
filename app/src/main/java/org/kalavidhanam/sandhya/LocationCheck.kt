@@ -18,13 +18,14 @@ import java.util.concurrent.Executors
 
 /**
  * "Follow my location": every hour, on the hour, look up where the phone is. If it has moved
- * (more than about 1 km), save the new place, recalculate the timings and reschedule the alarms.
+ * (more than 10 km), save the new place, recalculate the timings and reschedule the alarms.
  * Needs location permission "Allow all the time", because the check runs while the app is closed.
  */
 object LocationCheck {
     const val ACTION_CHECK = "org.kalavidhanam.sandhya.LOCATION_CHECK"
     private const val REQUEST_CODE = 9002
-    private const val MOVED_DEGREES = 0.01 // about 1 km; 1° of longitude shifts sunrise by 4 minutes
+    /** Recalculate only after moving more than this (10 km shifts sunrise by well under a minute). */
+    private const val MOVED_METERS = 10_000f
 
     fun hasBackgroundPermission(context: Context): Boolean {
         val fg = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -98,8 +99,11 @@ object LocationCheck {
         val prefs = Prefs(ctx)
         val oldLat = prefs.lat
         val oldLng = prefs.lng
-        val moved = oldLat == null || oldLng == null ||
-            Math.abs(oldLat - loc.latitude) > MOVED_DEGREES || Math.abs(oldLng - loc.longitude) > MOVED_DEGREES
+        val moved = oldLat == null || oldLng == null || run {
+            val d = FloatArray(1)
+            Location.distanceBetween(oldLat, oldLng, loc.latitude, loc.longitude, d)
+            d[0] > MOVED_METERS
+        }
         if (!moved) { done(); return }
         prefs.lat = loc.latitude
         prefs.lng = loc.longitude
