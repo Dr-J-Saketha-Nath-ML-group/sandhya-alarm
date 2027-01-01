@@ -413,7 +413,7 @@ class MainActivity : Activity() {
         val lng = prefs.lng
         c.addView(settingRow(
             "Location",
-            if (lat != null && lng != null) String.format(Locale.US, "%.4f°, %.4f°", lat, lng) else "Not set: timings can't be calculated",
+            if (lat != null && lng != null) String.format(Locale.US, "%.4f°, %.4f°", lat, lng) + updatedText() else "Not set: timings can't be calculated",
             chevron("Change"),
         ) { locationDialog() })
         c.addView(divider())
@@ -465,6 +465,19 @@ class MainActivity : Activity() {
                 render()
             }
             .show()
+    }
+
+    private fun updatedText(): String {
+        val t = prefs.locationTime
+        if (t <= 0L) return ""
+        val ago = (System.currentTimeMillis() - t) / 60_000L
+        val text = when {
+            ago < 1 -> "just now"
+            ago < 60 -> "$ago min ago"
+            ago < 48 * 60 -> "${ago / 60} h ago"
+            else -> "${ago / 1440} days ago"
+        }
+        return "\nUpdated $text"
     }
 
     private fun locationDialog() {
@@ -558,6 +571,7 @@ class MainActivity : Activity() {
     private fun setLocation(lat: Double, lng: Double) {
         prefs.lat = lat
         prefs.lng = lng
+        prefs.locationTime = System.currentTimeMillis()
         Scheduler.plan(this)
         render()
         LanguageResolver.resolve(this, lat, lng) { lang ->
@@ -578,7 +592,10 @@ class MainActivity : Activity() {
         val best = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
         val fresh = best != null && System.currentTimeMillis() - best.time < 6 * 3600_000L
         if (best != null && fresh) {
-            if (moved(best)) saveLocation(best) else if (!silent) toast("Location is up to date.")
+            if (moved(best)) saveLocation(best) else {
+                prefs.locationTime = System.currentTimeMillis()
+                if (!silent) toast("Location is up to date.")
+            }
             return
         }
         // On a routine app open we already have a location: don't start a new fix.

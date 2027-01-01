@@ -18,6 +18,11 @@ class Prefs(context: Context) {
         get() = getDouble("lng")
         set(v) = sp.edit().apply { if (v == null) remove("lng") else putLong("lng", java.lang.Double.doubleToRawLongBits(v)) }.apply()
 
+    /** When the saved location was last updated (ms), 0 if unknown. */
+    var locationTime: Long
+        get() = sp.getLong("loc_time", 0L)
+        set(v) = sp.edit().putLong("loc_time", v).apply()
+
     var masterEnabled: Boolean
         get() = sp.getBoolean("master", true)
         set(v) = sp.edit().putBoolean("master", v).apply()

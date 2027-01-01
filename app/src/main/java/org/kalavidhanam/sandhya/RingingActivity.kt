@@ -158,7 +158,9 @@ class RingingActivity : Activity() {
         }
         val lang = Prefs(this).lang
         column.addView(text(event.title(lang), 30f, gold, bold = true))
-        val subtitle = if (lang == AppLang.EN) AlarmService.timeText(time) else "${event.titleEn} · ${AlarmService.timeText(time)}"
+        val exact = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
+            .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(time))
+        val subtitle = if (lang == AppLang.EN) "at $exact" else "${event.titleEn} · $exact"
         column.addView(text(subtitle, 16f, muted))
         if (shloka != null) {
             column.addView(text(shloka.text(lang), 25f, cream).apply {

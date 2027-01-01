@@ -31,7 +31,8 @@ enum class SandhyaEvent(val key: String, val titleSa: String, val titleEn: Strin
  *  (e) mādhyāhnika start   = day 5/15           (f) dina-madhya          = day 1/2
  *  (g) mādhyāhnika end     = day 13/15          (h) sāyaṃ-sandhyā start  = day 14/15
  *  (i) sunset                                   (j) sāyaṃ-sandhyā end    = next night 1/15
- * Times are truncated to the minute, as the site displays them.
+ * Times are exact (to the millisecond). Screens show them rounded down to the minute, as the site
+ * does, but alarms and the countdown use the exact moment, matching the site's live ghaṭikā clock.
  */
 object Timings {
     fun forDate(date: LocalDate, lat: Double, lng: Double, zone: ZoneId): Map<SandhyaEvent, Long>? {
@@ -43,7 +44,6 @@ object Timings {
         val riseTomorrow = SunCalc.getTimes(noon(date.plusDays(1)), lat, lng).sunrise ?: return null
 
         fun part(a: Long, b: Long, num: Int, den: Int): Long = a + (b - a) * num / den
-        fun minute(t: Long): Long = t - Math.floorMod(t, 60_000L)
 
         val pratahStart = part(setYesterday, rise, 14, 15)
         val raw = linkedMapOf(
@@ -59,8 +59,6 @@ object Timings {
             SandhyaEvent.SUNSET to set,
             SandhyaEvent.SAYAM_END to part(set, riseTomorrow, 1, 15),
         )
-        val out = LinkedHashMap<SandhyaEvent, Long>()
-        for ((k, v) in raw) out[k] = minute(v)
-        return out
+        return raw
     }
 }

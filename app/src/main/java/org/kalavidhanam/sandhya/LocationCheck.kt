@@ -107,6 +107,7 @@ object LocationCheck {
         if (!moved) { done(); return }
         prefs.lat = loc.latitude
         prefs.lng = loc.longitude
+        prefs.locationTime = System.currentTimeMillis()
         Scheduler.plan(ctx)
         // Keep the automatic shloka language in step with the new state.
         LanguageResolver.resolve(ctx, loc.latitude, loc.longitude) { lang ->

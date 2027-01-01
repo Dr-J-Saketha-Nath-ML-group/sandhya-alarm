@@ -20,6 +20,18 @@ class TimingsTest {
         assertEquals("$lat,$lng $date", expected, got)
     }
 
+    /** Exact to the second, as the site's own SunCalc gives them (read from the site on 1 Jan 2027). */
+    @Test fun exactSeconds() {
+        val sec = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ist)
+        fun f(t: Long) = sec.format(Instant.ofEpochMilli(t))
+        val hyd = Timings.forDate(LocalDate.parse("2027-01-01"), 17.4065, 78.4772, ist)!!
+        assertEquals("06:49:36", f(hyd[SandhyaEvent.SUNRISE]!!))
+        assertEquals("17:48:16", f(hyd[SandhyaEvent.SUNSET]!!))
+        val del = Timings.forDate(LocalDate.parse("2027-01-02"), 28.6139, 77.2090, ist)!!
+        assertEquals("07:17:47", f(del[SandhyaEvent.SUNRISE]!!))
+        assertEquals("17:30:50", f(del[SandhyaEvent.SUNSET]!!))
+    }
+
     @Test fun hyderabadWinter() = check(17.4065, 78.4772, "2026-12-10",
         listOf("04:54", "05:46", "06:12", "06:38", "09:34", "10:18", "12:08", "16:10", "16:54", "17:38", "18:30"))
 
