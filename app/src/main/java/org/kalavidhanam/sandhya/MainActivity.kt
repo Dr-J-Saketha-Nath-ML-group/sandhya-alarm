@@ -592,10 +592,9 @@ class MainActivity : Activity() {
         val best = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
         val fresh = best != null && System.currentTimeMillis() - best.time < 6 * 3600_000L
         if (best != null && fresh) {
-            if (moved(best)) saveLocation(best) else {
-                prefs.locationTime = System.currentTimeMillis()
-                if (!silent) toast("Location is up to date.")
-            }
+            // On app open: same rule as the hourly check (update only beyond 10 km).
+            // "Use current location" (not silent): always take the new position.
+            if (!silent || LocationCheck.movedFar(prefs, best)) saveLocation(best)
             return
         }
         // On a routine app open we already have a location: don't start a new fix.
@@ -624,12 +623,6 @@ class MainActivity : Activity() {
             }
             lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
         }
-    }
-
-    private fun moved(loc: Location): Boolean {
-        val lat = prefs.lat ?: return true
-        val lng = prefs.lng ?: return true
-        return Math.abs(lat - loc.latitude) > 0.01 || Math.abs(lng - loc.longitude) > 0.01
     }
 
     private fun manualLocationDialog() {

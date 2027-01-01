@@ -25,7 +25,16 @@ object LocationCheck {
     const val ACTION_CHECK = "org.kalavidhanam.sandhya.LOCATION_CHECK"
     private const val REQUEST_CODE = 9002
     /** Recalculate only after moving more than this (10 km shifts sunrise by well under a minute). */
-    private const val MOVED_METERS = 10_000f
+    const val MOVED_METERS = 10_000f
+
+    /** True if [loc] is more than [MOVED_METERS] from the place of the last calculation (or none is saved). */
+    fun movedFar(prefs: Prefs, loc: Location): Boolean {
+        val lat = prefs.lat ?: return true
+        val lng = prefs.lng ?: return true
+        val d = FloatArray(1)
+        Location.distanceBetween(lat, lng, loc.latitude, loc.longitude, d)
+        return d[0] > MOVED_METERS
+    }
 
     fun hasBackgroundPermission(context: Context): Boolean {
         val fg = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -99,11 +108,7 @@ object LocationCheck {
         val prefs = Prefs(ctx)
         val oldLat = prefs.lat
         val oldLng = prefs.lng
-        val moved = oldLat == null || oldLng == null || run {
-            val d = FloatArray(1)
-            Location.distanceBetween(oldLat, oldLng, loc.latitude, loc.longitude, d)
-            d[0] > MOVED_METERS
-        }
+        val moved = oldLat == null || oldLng == null || movedFar(prefs, loc)
         if (!moved) { done(); return }
         prefs.lat = loc.latitude
         prefs.lng = loc.longitude
