@@ -29,8 +29,13 @@ class Prefs(context: Context) {
 
     /** Check the location every hour and follow it (needs "Allow all the time" location). */
     var followLocation: Boolean
-        get() = sp.getBoolean("follow_location", false)
+        get() = sp.getBoolean("follow_location", true)
         set(v) = sp.edit().putBoolean("follow_location", v).apply()
+
+    /** Whether we have already shown the "Allow all the time" explanation on our own (only once). */
+    var backgroundLocationAsked: Boolean
+        get() = sp.getBoolean("bg_asked", false)
+        set(v) = sp.edit().putBoolean("bg_asked", v).apply()
 
     var vibrate: Boolean
         get() = sp.getBoolean("vibrate", true)

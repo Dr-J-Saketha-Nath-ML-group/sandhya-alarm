@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private lateinit var scroll: ScrollView
     private var settingsAnchor: View? = null
     private var pendingSoundEvent: String? = null
+    private var explainingBackground = false
     private var previewPlayer: MediaPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -107,6 +108,11 @@ class MainActivity : Activity() {
                 prefs.autoLang = lang.code
                 if (!isFinishing) render()
             }
+        }
+        if (prefs.followLocation && hasLocationPermission() &&
+            !LocationCheck.hasBackgroundPermission(this) && !prefs.backgroundLocationAsked
+        ) {
+            askBackgroundLocation()
         }
         Scheduler.plan(this)
         render()
@@ -448,7 +454,11 @@ class MainActivity : Activity() {
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (explainingBackground) return
+        explainingBackground = true
+        prefs.backgroundLocationAsked = true
         AlertDialog.Builder(this)
+            .setOnDismissListener { explainingBackground = false }
             .setTitle("Follow my location")
             .setMessage(
                 "To keep the alarm times right while you travel, Sandhyā Alarm checks your approximate location " +
